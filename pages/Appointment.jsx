@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 const API_URL = import.meta.env.VITE_API_URL;
@@ -31,6 +31,8 @@ function Appointment({ setActiveSection, fetchAppointments, onBooked }) {
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [reportFileName, setReportFileName] = useState("");
+  const reportInputRef = useRef(null);
   const today = getLocalToday();
   const navigate = useNavigate();
 
@@ -39,7 +41,8 @@ function Appointment({ setActiveSection, fetchAppointments, onBooked }) {
     doctorId: preselectedDoctorId,
     appointmentDate: "",
     appointmentTime: "",
-    problem: ""
+    problem: "",
+    reportImage: ""
   });
 
   useEffect(() => {
@@ -161,6 +164,55 @@ function Appointment({ setActiveSection, fetchAppointments, onBooked }) {
 
   };
 
+  const handleReportChange = (e) => {
+    const file = e.target.files?.[0];
+    setErrorMessage("");
+
+    if (!file) {
+      setFormData((prev) => ({ ...prev, reportImage: "" }));
+      setReportFileName("");
+      return;
+    }
+
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/jpg",
+      "image/webp",
+      "image/gif"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMessage("Please upload a valid image file (PNG, JPG, WEBP, or GIF).");
+      if (reportInputRef.current) reportInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMessage("Report image must be 2 MB or smaller.");
+      if (reportInputRef.current) reportInputRef.current.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFormData((prev) => ({ ...prev, reportImage: reader.result }));
+      setReportFileName(file.name);
+    };
+    reader.onerror = () => {
+      setErrorMessage("Failed to read the selected report image.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearReportImage = () => {
+    setFormData((prev) => ({ ...prev, reportImage: "" }));
+    setReportFileName("");
+    if (reportInputRef.current) {
+      reportInputRef.current.value = "";
+    }
+  };
+
 //   const handleSubmit = async (e) => {
 
 //     e.preventDefault();
@@ -275,7 +327,8 @@ const handleSubmit = async (e) => {
         doctorId: formData.doctorId,
         appointmentDate: formData.appointmentDate,
         appointmentTime: formData.appointmentTime,
-        problem: formData.problem
+        problem: formData.problem,
+        reportImage: formData.reportImage
       },
       {
         headers: {
@@ -293,9 +346,14 @@ const handleSubmit = async (e) => {
       doctorId: "",
       appointmentDate: "",
       appointmentTime: "",
-      problem: ""
+      problem: "",
+      reportImage: ""
     });
 
+    setReportFileName("");
+    if (reportInputRef.current) {
+      reportInputRef.current.value = "";
+    }
     setDoctors([]);
     setSlots([]);
     setDoctorSchedule(null);
@@ -598,6 +656,51 @@ const handleSubmit = async (e) => {
                     }
                     required
                   />
+
+                </div>
+
+                {/* Medical Report Image */}
+
+                <div className="mb-3">
+
+                  <label className="form-label">
+                    Upload Medical Report Image (Optional, Max 2 MB)
+                  </label>
+
+                  <input
+                    ref={reportInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                    className="form-control"
+                    onChange={handleReportChange}
+                  />
+
+                  {formData.reportImage && (
+                    <div className="mt-2 p-2 border rounded bg-light d-flex align-items-center justify-content-between gap-3">
+                      <div className="d-flex align-items-center gap-2">
+                        <img
+                          src={formData.reportImage}
+                          alt="Report preview"
+                          style={{
+                            width: "64px",
+                            height: "64px",
+                            objectFit: "cover",
+                            borderRadius: "6px"
+                          }}
+                        />
+                        <span className="small text-muted">
+                          {reportFileName || "Report attached"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm"
+                        onClick={clearReportImage}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
 
                 </div>
 

@@ -45,6 +45,7 @@ function HospitalDashboard() {
   });
   const [editingDoctor, setEditingDoctor] = useState(null);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [selectedReportAppointment, setSelectedReportAppointment] = useState(null);
 
   const handleDoctorChange = (e) => {
 
@@ -942,6 +943,7 @@ function HospitalDashboard() {
                     <th>Date</th>
                     <th>Time</th>
                     <th>Problem</th>
+                    <th>Report</th>
                     <th>Status</th>
                     <th>Action</th>
                     <th>Prescription</th>
@@ -977,6 +979,20 @@ function HospitalDashboard() {
 
                       <td>
                         {appointment.problem}
+                      </td>
+
+                      <td>
+                        {appointment.reportImage ? (
+                          <button
+                            type="button"
+                            className="btn btn-outline-info btn-sm"
+                            onClick={() => setSelectedReportAppointment(appointment)}
+                          >
+                            View Report
+                          </button>
+                        ) : (
+                          <span className="text-muted small">No Report</span>
+                        )}
                       </td>
 
                       <td>
@@ -1510,6 +1526,80 @@ function HospitalDashboard() {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {selectedReportAppointment && (
+          <div
+            className="modal d-block"
+            tabIndex="-1"
+            role="dialog"
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+            onClick={() => setSelectedReportAppointment(null)}
+          >
+            <div
+              className="modal-dialog modal-lg modal-dialog-centered"
+              role="document"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-content">
+                <div className="modal-header bg-success text-white">
+                  <h5 className="modal-title">
+                    Patient Report — {selectedReportAppointment.patientId?.name || "Patient"}
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close btn-close-white"
+                    aria-label="Close"
+                    onClick={() => setSelectedReportAppointment(null)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <div className="row mb-3">
+                    <div className="col-md-6">
+                      <p className="mb-1">
+                        <strong>Doctor:</strong>{" "}
+                        {selectedReportAppointment.doctorId?.name || "N/A"}
+                      </p>
+                      <p className="mb-1">
+                        <strong>Date & Time:</strong>{" "}
+                        {selectedReportAppointment.appointmentDate} at{" "}
+                        {selectedReportAppointment.appointmentTime}
+                      </p>
+                    </div>
+                    <div className="col-md-6">
+                      <p className="mb-1">
+                        <strong>Problem:</strong> {selectedReportAppointment.problem}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-center border rounded p-2 bg-light">
+                    <img
+                      src={selectedReportAppointment.reportImage}
+                      alt="Patient medical report"
+                      className="img-fluid rounded"
+                      style={{ maxHeight: "70vh" }}
+                    />
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <a
+                    href={selectedReportAppointment.reportImage}
+                    download={`report-${selectedReportAppointment._id}.png`}
+                    className="btn btn-primary"
+                  >
+                    Download Image
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setSelectedReportAppointment(null)}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
