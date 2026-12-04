@@ -14,6 +14,10 @@ function HospitalDashboard() {
   const [activeSection, setActiveSection] = useState("dashboard");
   const [patients, setPatients] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [statusBanner, setStatusBanner] = useState(null);
+  const [isAddingDoctor, setIsAddingDoctor] = useState(false);
+  const [isSavingPrescription, setIsSavingPrescription] = useState(false);
+  const [updatingAppointmentId, setUpdatingAppointmentId] = useState(null);
 
   const [selectedAppointment, setSelectedAppointment] = useState(null);
 
@@ -31,9 +35,16 @@ function HospitalDashboard() {
     name: "",
     specialization: "",
     experience: "",
-    image: ""
+    image: "",
+    availableStartTime: "09:00",
+    availableEndTime: "17:00",
+    breakStartTime: "",
+    breakEndTime: "",
+    slotDuration: 30
 
   });
+  const [editingDoctor, setEditingDoctor] = useState(null);
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
 
   const handleDoctorChange = (e) => {
 
@@ -47,8 +58,46 @@ function HospitalDashboard() {
 
   };
 
-  const addDoctor = async () => {
+  const addDoctor = async (e) => {
+    e.preventDefault();
+    setStatusBanner(null);
 
+    if (
+      !doctorData.name.trim() ||
+      !doctorData.specialization.trim() ||
+      !doctorData.experience.trim() ||
+      !doctorData.image.trim()
+    ) {
+      setStatusBanner({
+        type: "danger",
+        text: "Please fill in all doctor details."
+      });
+      return;
+    }
+
+    if (doctorData.availableStartTime >= doctorData.availableEndTime) {
+      setStatusBanner({
+        type: "danger",
+        text: "Available Start Time must be earlier than End Time."
+      });
+      return;
+    }
+
+    if (
+      (doctorData.breakStartTime && !doctorData.breakEndTime) ||
+      (!doctorData.breakStartTime && doctorData.breakEndTime) ||
+      (doctorData.breakStartTime &&
+        doctorData.breakEndTime &&
+        doctorData.breakStartTime >= doctorData.breakEndTime)
+    ) {
+      setStatusBanner({
+        type: "danger",
+        text: "Please provide a valid Break Start and End Time (or leave both blank)."
+      });
+      return;
+    }
+
+    setIsAddingDoctor(true);
     try {
 
       await axios.post(
@@ -57,18 +106,37 @@ function HospitalDashboard() {
 
         {
 
-          ...doctorData,
-
+          name: doctorData.name.trim(),
+          specialization: doctorData.specialization.trim(),
+          experience: doctorData.experience.trim(),
+          image: doctorData.image.trim(),
+          availableStartTime: doctorData.availableStartTime,
+          availableEndTime: doctorData.availableEndTime,
+          breakStartTime: doctorData.breakStartTime,
+          breakEndTime: doctorData.breakEndTime,
+          slotDuration: Number(doctorData.slotDuration) || 30,
           hospitalId: hospital._id
 
         }
 
       );
 
-      alert(
-        "Doctor Added Successfully"
-      );
+      setStatusBanner({
+        type: "success",
+        text: "Doctor added successfully."
+      });
 
+      setDoctorData({
+        name: "",
+        specialization: "",
+        experience: "",
+        image: "",
+        availableStartTime: "09:00",
+        availableEndTime: "17:00",
+        breakStartTime: "",
+        breakEndTime: "",
+        slotDuration: 30
+      });
       setShowDoctorForm(false);
 
       fetchDoctors();
@@ -76,8 +144,13 @@ function HospitalDashboard() {
     } catch (error) {
 
       console.log(error);
-      alert(error.response?.data?.message || "Failed to add doctor");
+      setStatusBanner({
+        type: "danger",
+        text: error.response?.data?.message || "Failed to add doctor."
+      });
 
+    } finally {
+      setIsAddingDoctor(false);
     }
 
   };
@@ -119,6 +192,8 @@ function HospitalDashboard() {
     };
 
     const updateStatus = async (appointmentId, status) => {
+  setStatusBanner(null);
+  setUpdatingAppointmentId(appointmentId);
   try {
 
     const response = await axios.put(
@@ -140,6 +215,10 @@ function HospitalDashboard() {
 
     console.log("Status updated:", response.data);
     fetchPatients();
+    setStatusBanner({
+      type: "success",
+      text: `Appointment ${status.toLowerCase()} successfully.`
+    });
 
   } catch (error) {
 
@@ -148,8 +227,13 @@ function HospitalDashboard() {
       error.response?.data || error.message
     );
 
-    alert("Failed to update appointment status");
+    setStatusBanner({
+      type: "danger",
+      text: "Failed to update appointment status."
+    });
 
+  } finally {
+    setUpdatingAppointmentId(null);
   }
 };
 
@@ -175,7 +259,7 @@ function HospitalDashboard() {
     const savePrescription = async () => {
 
       if (!selectedAppointment) {
-        alert("No appointment selected");
+        setStatusBanner({ type: "danger", text: "No appointment selected." });
         return;
       }
 
@@ -190,10 +274,15 @@ function HospitalDashboard() {
       );
 
       if (cleanedMedicines.length === 0 || hasEmptyField) {
-        alert("Please fill in Medicine Name, Dosage, and Duration for all medicines.");
+        setStatusBanner({
+          type: "danger",
+          text: "Please fill in Medicine Name, Dosage, and Duration for all medicines."
+        });
         return;
       }
 
+      setStatusBanner(null);
+      setIsSavingPrescription(true);
       try {
 
         await axios.post(
@@ -223,9 +312,10 @@ function HospitalDashboard() {
           `${API_URL}/api/appointments/${selectedAppointment._id}/prescription`
         );
 
-        alert(
-          "Prescription Saved"
-        );
+        setStatusBanner({
+          type: "success",
+          text: "Prescription saved successfully."
+        });
 
         setMedicines([{ medicineName: "", dosage: "", duration: "" }]);
         setNotes("");
@@ -240,8 +330,13 @@ function HospitalDashboard() {
       } catch(error) {
 
         console.log(error);
-        alert(error.response?.data?.message || "Failed to save prescription");
+        setStatusBanner({
+          type: "danger",
+          text: error.response?.data?.message || "Failed to save prescription."
+        });
 
+      } finally {
+        setIsSavingPrescription(false);
       }
 
     };
@@ -251,7 +346,7 @@ function HospitalDashboard() {
     const response =
     await axios.get(
 
-      `${API_URL}/api/doctors/hospital/${hospital._id}`
+      `${API_URL}/api/doctors/hospital/${hospital._id}?includeUnavailable=true`
 
     );
 
@@ -259,6 +354,80 @@ function HospitalDashboard() {
       response.data
     );
 
+  };
+
+  const toggleDoctorAvailability = async (doctor) => {
+    setStatusBanner(null);
+    try {
+      await axios.put(`${API_URL}/api/doctors/${doctor._id}/schedule`, {
+        isAvailable: doctor.isAvailable === false
+      });
+      await fetchDoctors();
+      setStatusBanner({
+        type: "success",
+        text: `${doctor.name} marked as ${
+          doctor.isAvailable === false ? "Available" : "Unavailable"
+        }.`
+      });
+    } catch (error) {
+      setStatusBanner({
+        type: "danger",
+        text: error.response?.data?.message || "Failed to update doctor availability."
+      });
+    }
+  };
+
+  const saveDoctorSchedule = async (e) => {
+    e.preventDefault();
+    if (!editingDoctor) return;
+
+    if (editingDoctor.availableStartTime >= editingDoctor.availableEndTime) {
+      setStatusBanner({
+        type: "danger",
+        text: "Available Start Time must be earlier than End Time."
+      });
+      return;
+    }
+
+    if (
+      (editingDoctor.breakStartTime && !editingDoctor.breakEndTime) ||
+      (!editingDoctor.breakStartTime && editingDoctor.breakEndTime) ||
+      (editingDoctor.breakStartTime &&
+        editingDoctor.breakEndTime &&
+        editingDoctor.breakStartTime >= editingDoctor.breakEndTime)
+    ) {
+      setStatusBanner({
+        type: "danger",
+        text: "Please provide a valid Break Start and End Time (or leave both blank)."
+      });
+      return;
+    }
+
+    setIsSavingSchedule(true);
+    setStatusBanner(null);
+    try {
+      await axios.put(`${API_URL}/api/doctors/${editingDoctor._id}/schedule`, {
+        isAvailable: editingDoctor.isAvailable,
+        availableStartTime: editingDoctor.availableStartTime,
+        availableEndTime: editingDoctor.availableEndTime,
+        breakStartTime: editingDoctor.breakStartTime,
+        breakEndTime: editingDoctor.breakEndTime,
+        slotDuration: Number(editingDoctor.slotDuration) || 30
+      });
+      await fetchDoctors();
+      setEditingDoctor(null);
+      setStatusBanner({
+        type: "success",
+        text: "Doctor schedule updated successfully."
+      });
+    } catch (error) {
+      setStatusBanner({
+        type: "danger",
+        text: error.response?.data?.message || "Failed to update schedule."
+      });
+    } finally {
+      setIsSavingSchedule(false);
+    }
   };
 
   useEffect(() => {
@@ -273,7 +442,7 @@ function HospitalDashboard() {
           axios.get(`${API_URL}/api/appointments/hospital/${id}`),
           axios.get(`${API_URL}/api/appointments/hospital/${id}/patients`),
           axios.get(`${API_URL}/api/hospitals/${id}`),
-          axios.get(`${API_URL}/api/doctors/hospital/${id}`)
+          axios.get(`${API_URL}/api/doctors/hospital/${id}?includeUnavailable=true`)
         ]);
 
         setAppointments(appointmentsResponse.data);
@@ -385,6 +554,20 @@ function HospitalDashboard() {
 
         {/* Main Content */}
           <div className="col-12 col-md-9 col-lg-10 p-3">
+          {statusBanner && (
+            <div
+              className={`alert alert-${statusBanner.type} alert-dismissible fade show`}
+              role="alert"
+            >
+              {statusBanner.text}
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={() => setStatusBanner(null)}
+              />
+            </div>
+          )}
           {activeSection === "dashboard" && (
           <>
           {/* Header */}
@@ -487,6 +670,9 @@ function HospitalDashboard() {
                     <th>Name</th>
                     <th>Specialization</th>
                     <th>Experience</th>
+                    <th>Schedule</th>
+                    <th>Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
 
@@ -499,6 +685,53 @@ function HospitalDashboard() {
                       <td>{doctor.specialization}</td>
 
                       <td>{doctor.experience}</td>
+
+                      <td>
+                        {doctor.availableStartTime || "09:00"} – {doctor.availableEndTime || "17:00"}
+                        {doctor.breakStartTime && doctor.breakEndTime
+                          ? ` (Break: ${doctor.breakStartTime}–${doctor.breakEndTime})`
+                          : ""}
+                      </td>
+
+                      <td>
+                        <span
+                          className={
+                            doctor.isAvailable === false
+                              ? "badge bg-secondary"
+                              : "badge bg-success"
+                          }
+                        >
+                          {doctor.isAvailable === false ? "Unavailable" : "Available"}
+                        </span>
+                      </td>
+
+                      <td className="d-flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary btn-sm"
+                          onClick={() =>
+                            setEditingDoctor({
+                              _id: doctor._id,
+                              name: doctor.name,
+                              isAvailable: doctor.isAvailable !== false,
+                              availableStartTime: doctor.availableStartTime || "09:00",
+                              availableEndTime: doctor.availableEndTime || "17:00",
+                              breakStartTime: doctor.breakStartTime || "",
+                              breakEndTime: doctor.breakEndTime || "",
+                              slotDuration: doctor.slotDuration || 30
+                            })
+                          }
+                        >
+                          Schedule
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm"
+                          onClick={() => toggleDoctorAvailability(doctor)}
+                        >
+                          {doctor.isAvailable === false ? "Mark Available" : "Mark Unavailable"}
+                        </button>
+                      </td>
 
                     </tr>
                   ))}
@@ -524,85 +757,162 @@ function HospitalDashboard() {
 
                     <div className="card-body">
 
-                      <div className="row">
+                      <form onSubmit={addDoctor}>
 
-                        <div className="col-md-6 mb-3">
+                        <div className="row">
 
-                          <label>Name</label>
+                          <div className="col-md-6 mb-3">
 
-                          <input
-                            type="text"
-                            name="name"
-                            className="form-control"
-                            value={doctorData.name}
-                            onChange={handleDoctorChange}
-                          />
+                            <label>Name</label>
 
-                        </div>
+                            <input
+                              type="text"
+                              name="name"
+                              className="form-control"
+                              value={doctorData.name}
+                              onChange={handleDoctorChange}
+                              required
+                            />
 
-                        <div className="col-md-6 mb-3">
+                          </div>
 
-                          <label>Specialization</label>
+                          <div className="col-md-6 mb-3">
 
-                          <input
-                            type="text"
-                            name="specialization"
-                            className="form-control"
-                            value={doctorData.specialization}
-                            onChange={handleDoctorChange}
-                          />
+                            <label>Specialization</label>
 
-                        </div>
+                            <input
+                              type="text"
+                              name="specialization"
+                              className="form-control"
+                              value={doctorData.specialization}
+                              onChange={handleDoctorChange}
+                              required
+                            />
 
-                      </div>
-
-                      <div className="row">
-
-                        <div className="col-md-6 mb-3">
-
-                          <label>Experience</label>
-
-                          <input
-                            type="text"
-                            name="experience"
-                            className="form-control"
-                            value={doctorData.experience}
-                            onChange={handleDoctorChange}
-                          />
+                          </div>
 
                         </div>
 
-                        <div className="col-md-6 mb-3">
+                        <div className="row">
 
-                          <label>Image URL</label>
+                          <div className="col-md-6 mb-3">
 
-                          <input
-                            type="text"
-                            name="image"
-                            className="form-control"
-                            value={doctorData.image}
-                            onChange={handleDoctorChange}
-                          />
+                            <label>Experience</label>
+
+                            <input
+                              type="text"
+                              name="experience"
+                              className="form-control"
+                              value={doctorData.experience}
+                              onChange={handleDoctorChange}
+                              required
+                            />
+
+                          </div>
+
+                          <div className="col-md-6 mb-3">
+
+                            <label>Image URL</label>
+
+                            <input
+                              type="text"
+                              name="image"
+                              className="form-control"
+                              value={doctorData.image}
+                              onChange={handleDoctorChange}
+                              required
+                            />
+
+                          </div>
 
                         </div>
 
-                      </div>
+                        <div className="row">
 
-                      <button
-                        className="btn btn-success me-2"
-                        onClick={addDoctor}
-                      >
-                        Save Doctor
-                      </button>
+                          <div className="col-md-3 mb-3">
+                            <label>Available From</label>
+                            <input
+                              type="time"
+                              name="availableStartTime"
+                              className="form-control"
+                              value={doctorData.availableStartTime}
+                              onChange={handleDoctorChange}
+                              required
+                            />
+                          </div>
 
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() =>
-                          setShowDoctorForm(false)
-                        }
-                      >
-                        Cancel
-                      </button>
+                          <div className="col-md-3 mb-3">
+                            <label>Available To</label>
+                            <input
+                              type="time"
+                              name="availableEndTime"
+                              className="form-control"
+                              value={doctorData.availableEndTime}
+                              onChange={handleDoctorChange}
+                              required
+                            />
+                          </div>
+
+                          <div className="col-md-2 mb-3">
+                            <label>Break From</label>
+                            <input
+                              type="time"
+                              name="breakStartTime"
+                              className="form-control"
+                              value={doctorData.breakStartTime}
+                              onChange={handleDoctorChange}
+                            />
+                          </div>
+
+                          <div className="col-md-2 mb-3">
+                            <label>Break To</label>
+                            <input
+                              type="time"
+                              name="breakEndTime"
+                              className="form-control"
+                              value={doctorData.breakEndTime}
+                              onChange={handleDoctorChange}
+                            />
+                          </div>
+
+                          <div className="col-md-2 mb-3">
+                            <label>Slot (mins)</label>
+                            <select
+                              name="slotDuration"
+                              className="form-select"
+                              value={doctorData.slotDuration}
+                              onChange={handleDoctorChange}
+                            >
+                              <option value={15}>15</option>
+                              <option value={20}>20</option>
+                              <option value={30}>30</option>
+                              <option value={45}>45</option>
+                              <option value={60}>60</option>
+                            </select>
+                          </div>
+
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="btn btn-success me-2"
+                          disabled={isAddingDoctor}
+                        >
+                          {isAddingDoctor ? "Saving..." : "Save Doctor"}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={isAddingDoctor}
+                          onClick={() =>
+                            setShowDoctorForm(false)
+                          }
+                        >
+                          Cancel
+                        </button>
+
+                      </form>
 
                     </div>
 
@@ -694,6 +1004,7 @@ function HospitalDashboard() {
 
                             <button
                               className="btn btn-success btn-sm me-2"
+                              disabled={updatingAppointmentId === appointment._id}
                               onClick={() =>
                                 updateStatus(
                                   appointment._id,
@@ -706,6 +1017,7 @@ function HospitalDashboard() {
 
                             <button
                               className="btn btn-danger btn-sm"
+                              disabled={updatingAppointmentId === appointment._id}
                               onClick={() =>
                                 updateStatus(
                                   appointment._id,
@@ -872,14 +1184,16 @@ function HospitalDashboard() {
                 <button
                   type="button"
                   className="btn btn-success"
+                  disabled={isSavingPrescription}
                   onClick={savePrescription}
                 >
-                  Save Prescription
+                  {isSavingPrescription ? "Saving..." : "Save Prescription"}
                 </button>
 
                 <button
                   type="button"
                   className="btn btn-secondary"
+                  disabled={isSavingPrescription}
                   onClick={() => {
                     setSelectedAppointment(null);
                     setMedicines([{ medicineName: "", dosage: "", duration: "" }]);
@@ -914,7 +1228,9 @@ function HospitalDashboard() {
                     <th>Name</th>
                     <th>Specialization</th>
                     <th>Experience</th>
-                    
+                    <th>Schedule</th>
+                    <th>Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
 
@@ -929,6 +1245,53 @@ function HospitalDashboard() {
                       <td>{doctor.specialization}</td>
 
                       <td>{doctor.experience}</td>
+
+                      <td>
+                        {doctor.availableStartTime || "09:00"} – {doctor.availableEndTime || "17:00"}
+                        {doctor.breakStartTime && doctor.breakEndTime
+                          ? ` (Break: ${doctor.breakStartTime}–${doctor.breakEndTime})`
+                          : ""}
+                      </td>
+
+                      <td>
+                        <span
+                          className={
+                            doctor.isAvailable === false
+                              ? "badge bg-secondary"
+                              : "badge bg-success"
+                          }
+                        >
+                          {doctor.isAvailable === false ? "Unavailable" : "Available"}
+                        </span>
+                      </td>
+
+                      <td className="d-flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary btn-sm"
+                          onClick={() =>
+                            setEditingDoctor({
+                              _id: doctor._id,
+                              name: doctor.name,
+                              isAvailable: doctor.isAvailable !== false,
+                              availableStartTime: doctor.availableStartTime || "09:00",
+                              availableEndTime: doctor.availableEndTime || "17:00",
+                              breakStartTime: doctor.breakStartTime || "",
+                              breakEndTime: doctor.breakEndTime || "",
+                              slotDuration: doctor.slotDuration || 30
+                            })
+                          }
+                        >
+                          Schedule
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm"
+                          onClick={() => toggleDoctorAvailability(doctor)}
+                        >
+                          {doctor.isAvailable === false ? "Mark Available" : "Mark Unavailable"}
+                        </button>
+                      </td>
 
                     </tr>
 
@@ -1000,7 +1363,157 @@ function HospitalDashboard() {
 
         </div>
 
-        
+        {editingDoctor && (
+          <div
+            className="modal d-block"
+            tabIndex="-1"
+            role="dialog"
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+            onClick={() => setEditingDoctor(null)}
+          >
+            <div
+              className="modal-dialog modal-dialog-centered"
+              role="document"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-content">
+                <div className="modal-header bg-success text-white">
+                  <h5 className="modal-title">
+                    Edit Schedule — {editingDoctor.name}
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close btn-close-white"
+                    aria-label="Close"
+                    onClick={() => setEditingDoctor(null)}
+                  />
+                </div>
+                <form onSubmit={saveDoctorSchedule}>
+                  <div className="modal-body">
+                    <div className="form-check form-switch mb-3">
+                      <input
+                        className="form-check-input"
+                        type="checkbox"
+                        id="doctorAvailabilitySwitch"
+                        checked={editingDoctor.isAvailable}
+                        onChange={(e) =>
+                          setEditingDoctor({
+                            ...editingDoctor,
+                            isAvailable: e.target.checked
+                          })
+                        }
+                      />
+                      <label className="form-check-label" htmlFor="doctorAvailabilitySwitch">
+                        Available for Appointments
+                      </label>
+                    </div>
+
+                    <div className="row g-2 mb-3">
+                      <div className="col-6">
+                        <label className="form-label">Available From</label>
+                        <input
+                          type="time"
+                          className="form-control"
+                          value={editingDoctor.availableStartTime}
+                          onChange={(e) =>
+                            setEditingDoctor({
+                              ...editingDoctor,
+                              availableStartTime: e.target.value
+                            })
+                          }
+                          required
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label">Available To</label>
+                        <input
+                          type="time"
+                          className="form-control"
+                          value={editingDoctor.availableEndTime}
+                          onChange={(e) =>
+                            setEditingDoctor({
+                              ...editingDoctor,
+                              availableEndTime: e.target.value
+                            })
+                          }
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="row g-2 mb-3">
+                      <div className="col-6">
+                        <label className="form-label">Break From (Optional)</label>
+                        <input
+                          type="time"
+                          className="form-control"
+                          value={editingDoctor.breakStartTime}
+                          onChange={(e) =>
+                            setEditingDoctor({
+                              ...editingDoctor,
+                              breakStartTime: e.target.value
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="col-6">
+                        <label className="form-label">Break To (Optional)</label>
+                        <input
+                          type="time"
+                          className="form-control"
+                          value={editingDoctor.breakEndTime}
+                          onChange={(e) =>
+                            setEditingDoctor({
+                              ...editingDoctor,
+                              breakEndTime: e.target.value
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mb-2">
+                      <label className="form-label">Slot Duration (minutes)</label>
+                      <select
+                        className="form-select"
+                        value={editingDoctor.slotDuration}
+                        onChange={(e) =>
+                          setEditingDoctor({
+                            ...editingDoctor,
+                            slotDuration: Number(e.target.value)
+                          })
+                        }
+                      >
+                        <option value={15}>15 minutes</option>
+                        <option value={20}>20 minutes</option>
+                        <option value={30}>30 minutes</option>
+                        <option value={45}>45 minutes</option>
+                        <option value={60}>60 minutes</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="modal-footer">
+                    <button
+                      type="submit"
+                      className="btn btn-success"
+                      disabled={isSavingSchedule}
+                    >
+                      {isSavingSchedule ? "Saving..." : "Save Schedule"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={isSavingSchedule}
+                      onClick={() => setEditingDoctor(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

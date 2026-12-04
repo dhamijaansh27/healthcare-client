@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Appointment from "./Appointment.jsx";
 import NearbyHospital from "./NearbyHospital.jsx";
 const API_URL = import.meta.env.VITE_API_URL;
@@ -7,13 +7,22 @@ const API_URL = import.meta.env.VITE_API_URL;
 import axios from "axios";
 
 function PatientDashboard() {
+  const location = useLocation();
   const [patient, setPatient] = useState(() =>
     JSON.parse(localStorage.getItem("patient"))
   );
   const [appointments, setAppointments] = useState([]);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [prescriptions, setPrescriptions] = useState([]);
+  const [selectedPrescription, setSelectedPrescription] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(() =>
+    location.state?.successMessage
+      ? { type: "success", text: location.state.successMessage }
+      : null
+  );
   const navigate = useNavigate();
 
 
@@ -79,6 +88,8 @@ function PatientDashboard() {
         setPrescriptions(prescriptionsResponse.data);
       } catch (error) {
         console.error("LOAD DASHBOARD ERROR:", error);
+      } finally {
+        setIsLoadingDashboard(false);
       }
     };
 
@@ -103,6 +114,8 @@ function PatientDashboard() {
   };
 
   const updateProfile = async () => {
+    setIsUpdatingProfile(true);
+    setStatusMessage(null);
 
     try {
 
@@ -119,15 +132,21 @@ function PatientDashboard() {
       );
 
       setIsEditing(false);
-
-      alert("Profile Updated Successfully");
+      setStatusMessage({
+        type: "success",
+        text: "Profile updated successfully."
+      });
 
     } catch (error) {
 
       console.log(error);
+      setStatusMessage({
+        type: "danger",
+        text: error.response?.data?.message || "Failed to update profile."
+      });
 
-      alert("Failed to Update Profile");
-
+    } finally {
+      setIsUpdatingProfile(false);
     }
 
   };
@@ -284,6 +303,29 @@ function PatientDashboard() {
 
         {/* Main Content */}
         <div className="col p-3 p-md">
+          {statusMessage && (
+            <div
+              className={`alert alert-${statusMessage.type} alert-dismissible fade show`}
+              role="alert"
+            >
+              {statusMessage.text}
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Close"
+                onClick={() => setStatusMessage(null)}
+              />
+            </div>
+          )}
+
+          {isLoadingDashboard && (
+            <div className="text-center my-4">
+              <div className="spinner-border text-primary" role="status">
+                <span className="visually-hidden">Loading...</span>
+              </div>
+            </div>
+          )}
+
           {activeSection === "dashboard" && (
             <>
             <div className="card shadow-sm mb-4">
@@ -700,13 +742,15 @@ function PatientDashboard() {
 
                   <button
                     className="btn btn-primary"
+                    disabled={isUpdatingProfile}
                     onClick={updateProfile}
                   >
-                    Save Changes
+                    {isUpdatingProfile ? "Saving..." : "Save Changes"}
                   </button>
 
                   <button
                     className="btn btn-secondary"
+                    disabled={isUpdatingProfile}
                     onClick={() => setIsEditing(false)}
                   >
                     Cancel
@@ -732,6 +776,9 @@ function PatientDashboard() {
               <Appointment 
                 setActiveSection={setActiveSection}
                 fetchAppointments={fetchAppointments}
+                onBooked={(msg) =>
+                  setStatusMessage({ type: "success", text: msg })
+                }
               />
 
             </div>
@@ -775,33 +822,51 @@ function PatientDashboard() {
 
                 <tbody>
 
-                  {appointments.map((appointment) => (
+                  {appointments.length > 0 ? (
+                    appointments.map((appointment) => (
 
-                    <tr key={appointment._id}>
+                      <tr key={appointment._id}>
 
-                      <td>
-                        {appointment.doctorId?.name}
+                        <td>
+                          {appointment.doctorId?.name}
+                        </td>
+
+                        <td>
+                          {appointment.hospitalId?.name}
+                        </td>
+
+                        <td>
+                          {appointment.appointmentDate}
+                        </td>
+
+                        <td>
+                          {appointment.appointmentTime}
+                        </td>
+
+                        <td>
+                          <span
+                            className={
+                              appointment.status === "Approved"
+                                ? "badge bg-success"
+                                : appointment.status === "Rejected"
+                                ? "badge bg-danger"
+                                : "badge bg-warning text-dark"
+                            }
+                          >
+                            {appointment.status}
+                          </span>
+                        </td>
+
+                      </tr>
+
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="5" className="text-center text-muted">
+                        No appointments booked yet.
                       </td>
-
-                      <td>
-                        {appointment.hospitalId?.name}
-                      </td>
-
-                      <td>
-                        {appointment.appointmentDate}
-                      </td>
-
-                      <td>
-                        {appointment.appointmentTime}
-                      </td>
-
-                      <td>
-                        {appointment.status}
-                      </td>
-
                     </tr>
-
-                  ))}
+                  )}
 
                 </tbody>
 
@@ -837,7 +902,7 @@ function PatientDashboard() {
                     <th>Hospital</th>
                     <th>Date</th>
                     <th>Medicines</th>
-                    <th>Download</th>
+                    <th>Actions</th>
 
                   </tr>
 
@@ -845,55 +910,71 @@ function PatientDashboard() {
 
                 <tbody>
 
-                  {prescriptions.map(
-                    prescription => (
+                  {prescriptions.length > 0 ? (
+                    prescriptions.map(
+                      prescription => (
 
-                    <tr
-                      key={prescription._id}
-                    >
+                      <tr
+                        key={prescription._id}
+                      >
 
-                      <td>
-                        {prescription.doctorId?.name}
+                        <td>
+                          {prescription.doctorId?.name}
+                        </td>
+
+                        <td>
+                          {prescription.hospitalId?.name}
+                        </td>
+
+                        <td>
+
+                          {
+                            new Date(
+                              prescription.createdAt
+                            ).toLocaleDateString()
+                          }
+
+                        </td>
+
+                        <td>
+
+                          {
+                            prescription.medicines.length
+                          } {prescription.medicines.length === 1 ? "Medicine" : "Medicines"}
+
+                        </td>
+
+                        <td className="d-flex gap-2">
+
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary btn-sm"
+                            onClick={() => setSelectedPrescription(prescription)}
+                          >
+                            View
+                          </button>
+
+                          <a
+                            href={`${API_URL}/api/prescriptions/download/${prescription._id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-primary btn-sm"
+                          >
+                            Download PDF
+                          </a>
+
+                        </td>
+
+                      </tr>
+
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="5" className="text-center text-muted">
+                        No prescriptions available yet.
                       </td>
-
-                      <td>
-                        {prescription.hospitalId?.name}
-                      </td>
-
-                      <td>
-
-                        {
-                          new Date(
-                            prescription.createdAt
-                          ).toLocaleDateString()
-                        }
-
-                      </td>
-
-                      <td>
-
-                        {
-                          prescription.medicines.length
-                        } Medicines
-
-                      </td>
-
-                      <td>
-
-                        <a
-                          href={`${API_URL}/api/prescriptions/download/${prescription._id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-primary btn-sm"
-                        >
-                          Download PDF
-                        </a>
-
-                      </td>
-
                     </tr>
-
-                  ))}
+                  )}
 
                 </tbody>
 
@@ -903,6 +984,105 @@ function PatientDashboard() {
 
           </div>
 
+          )}
+
+          {selectedPrescription && (
+            <div
+              className="modal d-block"
+              tabIndex="-1"
+              role="dialog"
+              style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+              onClick={() => setSelectedPrescription(null)}
+            >
+              <div
+                className="modal-dialog modal-lg modal-dialog-centered"
+                role="document"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="modal-content">
+                  <div className="modal-header bg-primary text-white">
+                    <h5 className="modal-title">Prescription Details</h5>
+                    <button
+                      type="button"
+                      className="btn-close btn-close-white"
+                      aria-label="Close"
+                      onClick={() => setSelectedPrescription(null)}
+                    />
+                  </div>
+                  <div className="modal-body">
+                    <div className="row mb-3">
+                      <div className="col-md-6">
+                        <p className="mb-1">
+                          <strong>Doctor:</strong> {selectedPrescription.doctorId?.name || "N/A"}
+                        </p>
+                        <p className="mb-1">
+                          <strong>Specialization:</strong>{" "}
+                          {selectedPrescription.doctorId?.specialization || "N/A"}
+                        </p>
+                      </div>
+                      <div className="col-md-6">
+                        <p className="mb-1">
+                          <strong>Hospital:</strong>{" "}
+                          {selectedPrescription.hospitalId?.name || "N/A"}
+                        </p>
+                        <p className="mb-1">
+                          <strong>Date:</strong>{" "}
+                          {new Date(selectedPrescription.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <h6>Medicines</h6>
+                    <div className="table-responsive">
+                      <table className="table table-sm table-bordered">
+                        <thead className="table-light">
+                          <tr>
+                            <th>#</th>
+                            <th>Medicine</th>
+                            <th>Dosage</th>
+                            <th>Duration</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedPrescription.medicines.map((med, idx) => (
+                            <tr key={idx}>
+                              <td>{idx + 1}</td>
+                              <td>{med.medicineName}</td>
+                              <td>{med.dosage}</td>
+                              <td>{med.duration}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="mt-3">
+                      <h6>Doctor Notes</h6>
+                      <p className="border rounded p-2 bg-light mb-0">
+                        {selectedPrescription.notes || "No additional notes."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="modal-footer">
+                    <a
+                      href={`${API_URL}/api/prescriptions/download/${selectedPrescription._id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-primary"
+                    >
+                      Download PDF
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setSelectedPrescription(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
 
         </div>

@@ -11,6 +11,8 @@ function PatientLogin() {
     email: "",
     password: ""
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleChange = (e) => {
 
@@ -24,6 +26,8 @@ function PatientLogin() {
   const handleSubmit = async (e) => {
 
     e.preventDefault();
+    setErrorMessage("");
+    setIsSubmitting(true);
 
     try {
 
@@ -48,11 +52,12 @@ function PatientLogin() {
 
     } catch (error) {
 
-      alert(
-        
-        "Login failed because of " + error.response?.data?.message
+      setErrorMessage(
+        error.response?.data?.message || "Login failed. Please check your credentials."
       );
 
+    } finally {
+      setIsSubmitting(false);
     }
 
   };
@@ -76,6 +81,12 @@ function PatientLogin() {
             </div>
 
             <div className="card-body">
+
+              {errorMessage && (
+                <div className="alert alert-danger" role="alert">
+                  {errorMessage}
+                </div>
+              )}
 
               <form onSubmit={handleSubmit}>
 
@@ -106,8 +117,9 @@ function PatientLogin() {
                 <button
                   type="submit"
                   className="btn btn-primary w-100"
+                  disabled={isSubmitting}
                 >
-                  Login
+                  {isSubmitting ? "Logging in..." : "Login"}
                 </button>
 
                 <p className="mt-3 text-center">

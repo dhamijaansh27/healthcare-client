@@ -5,6 +5,8 @@ const API_URL = import.meta.env.VITE_API_URL
 
 function Register() {
   const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -24,42 +26,48 @@ function Register() {
     });
   };
 
-  const handleSubmit =async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage("");
 
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match");
+      setErrorMessage("Passwords do not match");
       return;
     }
 
-     try {
+    setIsSubmitting(true);
+    try {
 
-    const response = await axios.post(
-      `${API_URL}/api/patients/register`,
-      formData
-    );
+      const response = await axios.post(
+        `${API_URL}/api/patients/register`,
+        formData
+      );
 
-    localStorage.setItem(
+      localStorage.setItem(
         "patient",
         JSON.stringify(response.data.patient)
-    );
+      );
 
-    localStorage.setItem(
-      "token",
-      response.data.token
-    );
+      localStorage.setItem(
+        "token",
+        response.data.token
+      );
 
-    alert(response.data.message);
-    navigate(
-        `/patient/${response.data.patient._id}/dashboard`
-    );
+      navigate(
+        `/patient/${response.data.patient._id}/dashboard`,
+        { state: { successMessage: response.data.message || "Registration successful!" } }
+      );
 
-  } catch (error) {
+    } catch (error) {
 
-    console.log(error);
-    alert("Registeration failed");
+      console.log(error);
+      setErrorMessage(
+        error.response?.data?.message || "Registration failed. Please try again."
+      );
 
-  }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -78,6 +86,12 @@ function Register() {
             </div>
 
             <div className="card-body">
+
+              {errorMessage && (
+                <div className="alert alert-danger" role="alert">
+                  {errorMessage}
+                </div>
+              )}
 
               <form onSubmit={handleSubmit}>
 
@@ -286,8 +300,9 @@ function Register() {
                 <button
                   type="submit"
                   className="btn btn-primary w-100"
+                  disabled={isSubmitting}
                 >
-                  Register
+                  {isSubmitting ? "Registering..." : "Register"}
                 </button>
 
               </form>

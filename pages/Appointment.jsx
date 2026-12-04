@@ -1,18 +1,42 @@
 import { useEffect, useState } from "react";
-import {useNavigate} from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 const API_URL = import.meta.env.VITE_API_URL;
 
-function Appointment({ setActiveSection,fetchAppointments }) {
+function getLocalToday() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isPastSlotToday(slotTime, selectedDate, todayStr) {
+  if (selectedDate !== todayStr) return false;
+  const [hours, minutes] = slotTime.split(":").map(Number);
+  const now = new Date();
+  return hours * 60 + minutes <= now.getHours() * 60 + now.getMinutes();
+}
+
+function Appointment({ setActiveSection, fetchAppointments, onBooked }) {
+  const location = useLocation();
+  const preselectedHospitalId = location.state?.hospitalId || "";
+  const preselectedDoctorId = location.state?.doctorId || "";
 
   const [hospitals, setHospitals] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const today = new Date().toISOString().split("T")[0];
+  const [slots, setSlots] = useState([]);
+  const [doctorSchedule, setDoctorSchedule] = useState(null);
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const today = getLocalToday();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    hospitalId: "",
-    doctorId: "",
+    hospitalId: preselectedHospitalId,
+    doctorId: preselectedDoctorId,
     appointmentDate: "",
     appointmentTime: "",
     problem: ""
@@ -32,15 +56,24 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 
       try {
 
-        const response = await axios.get(
-          `${API_URL}/api/hospitals`
-        );
+        const requests = [axios.get(`${API_URL}/api/hospitals`)];
+        if (preselectedHospitalId) {
+          requests.push(
+            axios.get(`${API_URL}/api/doctors/hospital/${preselectedHospitalId}`)
+          );
+        }
 
-        setHospitals(response.data);
+        const [hospitalsResponse, doctorsResponse] = await Promise.all(requests);
+
+        setHospitals(hospitalsResponse.data);
+        if (doctorsResponse) {
+          setDoctors(doctorsResponse.data);
+        }
 
       } catch (error) {
 
         console.log(error);
+        setErrorMessage("Failed to load hospitals. Please try again.");
 
       }
 
@@ -48,19 +81,66 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 
     fetchHospitals();
 
-  }, [navigate]);
+  }, [navigate, preselectedHospitalId]);
+
+  useEffect(() => {
+    if (!formData.doctorId || !formData.appointmentDate) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadSlots = async () => {
+      setLoadingSlots(true);
+      try {
+        const response = await axios.get(
+          `${API_URL}/api/doctors/${formData.doctorId}/slots`,
+          { params: { date: formData.appointmentDate } }
+        );
+        if (!cancelled) {
+          setSlots(response.data.slots || []);
+          setDoctorSchedule(response.data.doctor || null);
+        }
+      } catch (error) {
+        console.log(error);
+        if (!cancelled) {
+          setSlots([]);
+          setErrorMessage("Failed to load available time slots.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingSlots(false);
+        }
+      }
+    };
+
+    loadSlots();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.doctorId, formData.appointmentDate]);
 
   const handleHospitalChange = async (e) => {
 
     const hospitalId = e.target.value;
-    console.log("selected Hospital", hospitalId);
 
     setFormData({
       ...formData,
       hospitalId,
-      doctorId: ""
+      doctorId: "",
+      appointmentTime: ""
     });
+    setSlots([]);
+    setDoctorSchedule(null);
+    setErrorMessage("");
 
+    if (!hospitalId) {
+      setDoctors([]);
+      return;
+    }
+
+    setLoadingDoctors(true);
     try {
 
       const response = await axios.get(
@@ -72,7 +152,11 @@ function Appointment({ setActiveSection,fetchAppointments }) {
     } catch (error) {
 
       console.log(error);
+      setDoctors([]);
+      setErrorMessage("Failed to load doctors for the selected hospital.");
 
+    } finally {
+      setLoadingDoctors(false);
     }
 
   };
@@ -166,16 +250,22 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 
 const handleSubmit = async (e) => {
   e.preventDefault();
+  setErrorMessage("");
 
   const currentToken = localStorage.getItem("token");
   const currentPatient = JSON.parse(localStorage.getItem("patient"));
 
   if (!currentPatient || !currentToken) {
-    alert("Please login first");
     navigate("/login");
     return;
   }
 
+  if (!formData.appointmentTime) {
+    setErrorMessage("Please select an available time slot.");
+    return;
+  }
+
+  setIsSubmitting(true);
   try {
     await axios.post(
       `${API_URL}/api/appointments/create`,
@@ -198,8 +288,6 @@ const handleSubmit = async (e) => {
       await fetchAppointments(currentPatient._id);
     }
 
-    alert("Appointment Booked Successfully");
-
     setFormData({
       hospitalId: "",
       doctorId: "",
@@ -209,22 +297,48 @@ const handleSubmit = async (e) => {
     });
 
     setDoctors([]);
+    setSlots([]);
+    setDoctorSchedule(null);
+
+    if (typeof onBooked === "function") {
+      onBooked("Appointment booked successfully!");
+    }
 
     if (typeof setActiveSection === "function") {
       setActiveSection("dashboard");
     } else {
-      navigate(`/patient/${currentPatient._id}/dashboard`);
+      navigate(`/patient/${currentPatient._id}/dashboard`, {
+        state: { successMessage: "Appointment booked successfully!" }
+      });
     }
   } catch (error) {
     console.error("BOOKING ERROR:", error);
 
     if (error.response?.status === 401) {
-      alert("Session expired. Please login again.");
+      setErrorMessage("Your session expired. Redirecting to login...");
       navigate("/login");
       return;
     }
 
-    alert(error.response?.data?.message || "Failed to book appointment");
+    if (
+      (error.response?.status === 409 || error.response?.status === 400) &&
+      formData.doctorId &&
+      formData.appointmentDate
+    ) {
+      setFormData((prev) => ({ ...prev, appointmentTime: "" }));
+      axios
+        .get(`${API_URL}/api/doctors/${formData.doctorId}/slots`, {
+          params: { date: formData.appointmentDate }
+        })
+        .then((res) => setSlots(res.data.slots || []))
+        .catch(() => {});
+    }
+
+    setErrorMessage(
+      error.response?.data?.message || "Failed to book appointment. Please try again."
+    );
+  } finally {
+    setIsSubmitting(false);
   }
 };
 
@@ -244,6 +358,12 @@ const handleSubmit = async (e) => {
             </div>
 
             <div className="card-body">
+
+              {errorMessage && (
+                <div className="alert alert-danger" role="alert">
+                  {errorMessage}
+                </div>
+              )}
 
               <form onSubmit={handleSubmit}>
 
@@ -292,17 +412,26 @@ const handleSubmit = async (e) => {
                   <select
                     className="form-select"
                     value={formData.doctorId}
-                    onChange={(e) =>
+                    disabled={!formData.hospitalId || loadingDoctors}
+                    onChange={(e) => {
                       setFormData({
                         ...formData,
-                        doctorId: e.target.value
-                      })
-                    }
+                        doctorId: e.target.value,
+                        appointmentTime: ""
+                      });
+                      setSlots([]);
+                      setDoctorSchedule(null);
+                      setErrorMessage("");
+                    }}
                     required
                   >
 
                     <option value="">
-                      Select Doctor
+                      {loadingDoctors
+                        ? "Loading doctors..."
+                        : !formData.hospitalId
+                        ? "Select a hospital first"
+                        : "Select Doctor"}
                     </option>
 
                     {doctors.map((doctor) => (
@@ -317,6 +446,23 @@ const handleSubmit = async (e) => {
                     ))}
 
                   </select>
+
+                  {formData.doctorId && (() => {
+                    const selectedDoc = doctors.find((d) => d._id === formData.doctorId);
+                    if (!selectedDoc) return null;
+                    const start = selectedDoc.availableStartTime || "09:00";
+                    const end = selectedDoc.availableEndTime || "17:00";
+                    const hasBreak = selectedDoc.breakStartTime && selectedDoc.breakEndTime;
+                    return (
+                      <div className="form-text text-muted mt-1">
+                        Available hours: {start} – {end}
+                        {hasBreak
+                          ? ` | Break (Unavailable): ${selectedDoc.breakStartTime} – ${selectedDoc.breakEndTime}`
+                          : ""}
+                        {` | Slot: ${selectedDoc.slotDuration || 30} mins`}
+                      </div>
+                    );
+                  })()}
 
                 </div>
 
@@ -333,37 +479,102 @@ const handleSubmit = async (e) => {
                     className="form-control"
                     min={today}
                     value={formData.appointmentDate}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setFormData({
                         ...formData,
-                        appointmentDate: e.target.value
-                      })
-                    }
+                        appointmentDate: e.target.value,
+                        appointmentTime: ""
+                      });
+                      setErrorMessage("");
+                    }}
                     required
                   />
 
                 </div>
 
-                {/* Time */}
+                {/* Time Slots */}
 
                 <div className="mb-3">
 
-                  <label className="form-label">
-                    Appointment Time
+                  <label className="form-label d-block">
+                    Available Time Slots
                   </label>
 
-                  <input
-                    type="time"
-                    className="form-control"
-                    value={formData.appointmentTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        appointmentTime: e.target.value
-                      })
-                    }
-                    required
-                  />
+                  {!formData.doctorId || !formData.appointmentDate ? (
+                    <div className="border rounded p-3 text-muted bg-light">
+                      Select a doctor and appointment date to view available time slots.
+                    </div>
+                  ) : loadingSlots ? (
+                    <div className="border rounded p-3 text-center bg-light">
+                      <span className="spinner-border spinner-border-sm me-2 text-primary" />
+                      Loading available slots...
+                    </div>
+                  ) : doctorSchedule && doctorSchedule.isAvailable === false ? (
+                    <div className="alert alert-warning mb-0">
+                      This doctor is currently unavailable for appointments.
+                    </div>
+                  ) : slots.length === 0 ? (
+                    <div className="alert alert-warning mb-0">
+                      No time slots configured for this doctor.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="d-flex flex-wrap gap-2">
+                        {slots.map((slot) => {
+                          const isPast = isPastSlotToday(
+                            slot.time,
+                            formData.appointmentDate,
+                            today
+                          );
+                          const isDisabled = !slot.available || isPast;
+                          const isSelected = formData.appointmentTime === slot.time;
+
+                          let btnClass = "btn-outline-primary";
+                          if (isSelected) {
+                            btnClass = "btn-primary";
+                          } else if (slot.status === "booked") {
+                            btnClass = "btn-outline-secondary";
+                          } else if (isDisabled) {
+                            btnClass = "btn-light text-muted border";
+                          }
+
+                          return (
+                            <button
+                              key={slot.time}
+                              type="button"
+                              disabled={isDisabled}
+                              className={`btn btn-sm ${btnClass}`}
+                              onClick={() => {
+                                setFormData({
+                                  ...formData,
+                                  appointmentTime: slot.time
+                                });
+                                setErrorMessage("");
+                              }}
+                            >
+                              {slot.label}
+                              {slot.status === "booked"
+                                ? " (Booked)"
+                                : slot.status === "unavailable"
+                                ? " (Unavailable)"
+                                : isPast
+                                ? " (Passed)"
+                                : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="form-text mt-2">
+                        {formData.appointmentTime
+                          ? `Selected slot: ${
+                              slots.find((s) => s.time === formData.appointmentTime)?.label ||
+                              formData.appointmentTime
+                            }`
+                          : "Click an available blue slot above to choose your time."}
+                      </div>
+                    </>
+                  )}
 
                 </div>
 
@@ -393,8 +604,9 @@ const handleSubmit = async (e) => {
                 <button
                   type="submit"
                   className="btn btn-primary w-100"
+                  disabled={isSubmitting}
                 >
-                  Book Appointment
+                  {isSubmitting ? "Booking..." : "Book Appointment"}
                 </button>
 
               </form>

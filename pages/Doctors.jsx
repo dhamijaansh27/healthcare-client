@@ -101,10 +101,18 @@ function Doctors() {
                   {doctor.experience}
                 </p>
 
-                <p className="text-muted">
+                <p className="text-muted mb-2">
                   <i className="bi bi-hospital"></i>
                   {" "}
                   {doctor.hospitalId?.name}
+                </p>
+
+                <p className="text-muted small mb-0">
+                  <i className="bi bi-clock"></i>{" "}
+                  {doctor.availableStartTime || "09:00"} - {doctor.availableEndTime || "17:00"}
+                  {doctor.breakStartTime && doctor.breakEndTime
+                    ? ` (Break: ${doctor.breakStartTime} - ${doctor.breakEndTime})`
+                    : ""}
                 </p>
 
               </div>
@@ -113,11 +121,17 @@ function Doctors() {
 
                 <button
                   className="btn btn-primary w-100"
+                  disabled={doctor.isAvailable === false}
                   onClick={() =>
-                    navigate("/appointment")
+                    navigate("/appointment", {
+                      state: {
+                        hospitalId: doctor.hospitalId?._id || doctor.hospitalId || "",
+                        doctorId: doctor._id
+                      }
+                    })
                   }
                 >
-                  Book Appointment
+                  {doctor.isAvailable === false ? "Currently Unavailable" : "Book Appointment"}
                 </button>
 
               </div>
