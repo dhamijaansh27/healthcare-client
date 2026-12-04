@@ -17,9 +17,9 @@ function HospitalDashboard() {
 
   const [selectedAppointment, setSelectedAppointment] = useState(null);
 
-  const [medicineName, setMedicineName] = useState("");
-  const [dosage, setDosage] = useState("");
-  const [duration, setDuration] = useState("");
+  const [medicines, setMedicines] = useState([
+    { medicineName: "", dosage: "", duration: "" }
+  ]);
   const [notes, setNotes] = useState("");
 
   const [showDoctorForm, setShowDoctorForm] =
@@ -76,6 +76,7 @@ function HospitalDashboard() {
     } catch (error) {
 
       console.log(error);
+      alert(error.response?.data?.message || "Failed to add doctor");
 
     }
 
@@ -138,6 +139,7 @@ function HospitalDashboard() {
     );
 
     console.log("Status updated:", response.data);
+    fetchPatients();
 
   } catch (error) {
 
@@ -151,7 +153,46 @@ function HospitalDashboard() {
   }
 };
 
+    const handleMedicineChange = (index, field, value) => {
+      setMedicines((prev) =>
+        prev.map((med, i) =>
+          i === index ? { ...med, [field]: value } : med
+        )
+      );
+    };
+
+    const addMedicineRow = () => {
+      setMedicines((prev) => [
+        ...prev,
+        { medicineName: "", dosage: "", duration: "" }
+      ]);
+    };
+
+    const removeMedicineRow = (index) => {
+      setMedicines((prev) => prev.filter((_, i) => i !== index));
+    };
+
     const savePrescription = async () => {
+
+      if (!selectedAppointment) {
+        alert("No appointment selected");
+        return;
+      }
+
+      const cleanedMedicines = medicines.map((med) => ({
+        medicineName: med.medicineName.trim(),
+        dosage: med.dosage.trim(),
+        duration: med.duration.trim()
+      }));
+
+      const hasEmptyField = cleanedMedicines.some(
+        (med) => !med.medicineName || !med.dosage || !med.duration
+      );
+
+      if (cleanedMedicines.length === 0 || hasEmptyField) {
+        alert("Please fill in Medicine Name, Dosage, and Duration for all medicines.");
+        return;
+      }
 
       try {
 
@@ -171,13 +212,7 @@ function HospitalDashboard() {
             appointmentId:
             selectedAppointment._id,
 
-            medicines: [
-              {
-                medicineName,
-                dosage,
-                duration
-              }
-            ],
+            medicines: cleanedMedicines,
 
             notes
 
@@ -192,6 +227,10 @@ function HospitalDashboard() {
           "Prescription Saved"
         );
 
+        setMedicines([{ medicineName: "", dosage: "", duration: "" }]);
+        setNotes("");
+        setSelectedAppointment(null);
+
         fetchAppointments();
 
         setActiveSection(
@@ -201,6 +240,7 @@ function HospitalDashboard() {
       } catch(error) {
 
         console.log(error);
+        alert(error.response?.data?.message || "Failed to save prescription");
 
       }
 
@@ -222,27 +262,30 @@ function HospitalDashboard() {
   };
 
   useEffect(() => {
-    const fetchData = async () => {
+    const loadDashboard = async () => {
       try {
-        const hospitalResponse = await axios.get(
-          `${API_URL}/api/hospitals/${id}`
-        );
+        const [
+          appointmentsResponse,
+          patientsResponse,
+          hospitalResponse,
+          doctorResponse
+        ] = await Promise.all([
+          axios.get(`${API_URL}/api/appointments/hospital/${id}`),
+          axios.get(`${API_URL}/api/appointments/hospital/${id}/patients`),
+          axios.get(`${API_URL}/api/hospitals/${id}`),
+          axios.get(`${API_URL}/api/doctors/hospital/${id}`)
+        ]);
 
+        setAppointments(appointmentsResponse.data);
+        setPatients(patientsResponse.data);
         setHospital(hospitalResponse.data);
-
-        const doctorResponse = await axios.get(
-          `${API_URL}/api/doctors/hospital/${id}`
-        );
-
         setDoctors(doctorResponse.data);
       } catch (error) {
         console.log(error);
       }
     };
 
-    fetchAppointments();
-    fetchPatients();
-    fetchData();
+    loadDashboard();
   }, [id]);
 
   if (!hospital) {
@@ -591,6 +634,7 @@ function HospitalDashboard() {
                     <th>Problem</th>
                     <th>Status</th>
                     <th>Action</th>
+                    <th>Prescription</th>
 
                   </tr>
 
@@ -688,6 +732,10 @@ function HospitalDashboard() {
                               setSelectedAppointment(
                                 appointment
                               );
+                              setMedicines([
+                                { medicineName: "", dosage: "", duration: "" }
+                              ]);
+                              setNotes("");
 
                               setActiveSection(
                                 "prescription"
@@ -742,46 +790,75 @@ function HospitalDashboard() {
                 {selectedAppointment?.patientId?.name}
               </h5>
 
-              <h5>
-                Doctor:
-                {selectedAppointment?.doctorId?.name}
+              <h5 className="mb-3">
+                Doctor: {selectedAppointment?.doctorId?.name}
               </h5>
 
-              <input
-                className="form-control mb-2"
-                placeholder="Medicine Name"
-                value={medicineName}
-                onChange={(e)=>
-                  setMedicineName(
-                    e.target.value
-                  )
-                }
-              />
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <h6 className="mb-0">Medicines</h6>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm"
+                  onClick={addMedicineRow}
+                >
+                  + Add Medicine
+                </button>
+              </div>
 
-              <input
-                className="form-control mb-2"
-                placeholder="Dosage"
-                value={dosage}
-                onChange={(e)=>
-                  setDosage(
-                    e.target.value
-                  )
-                }
-              />
+              {medicines.map((medicine, index) => (
+                <div key={index} className="border rounded p-3 mb-2 bg-light">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <strong>Medicine #{index + 1}</strong>
+                    {medicines.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm"
+                        onClick={() => removeMedicineRow(index)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
 
-              <input
-                className="form-control mb-2"
-                placeholder="Duration"
-                value={duration}
-                onChange={(e)=>
-                  setDuration(
-                    e.target.value
-                  )
-                }
-              />
+                  <div className="row g-2">
+                    <div className="col-md-4">
+                      <input
+                        className="form-control"
+                        placeholder="Medicine Name"
+                        value={medicine.medicineName}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "medicineName", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="col-md-4">
+                      <input
+                        className="form-control"
+                        placeholder="Dosage (e.g. 1-0-1)"
+                        value={medicine.dosage}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "dosage", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="col-md-4">
+                      <input
+                        className="form-control"
+                        placeholder="Duration (e.g. 5 days)"
+                        value={medicine.duration}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "duration", e.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
 
               <textarea
-                className="form-control mb-3"
+                className="form-control mt-3 mb-3"
                 placeholder="Notes"
                 value={notes}
                 onChange={(e)=>
@@ -791,12 +868,28 @@ function HospitalDashboard() {
                 }
               />
 
-              <button
-                className="btn btn-success"
-                onClick={savePrescription}
-              >
-                Save Prescription
-              </button>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  onClick={savePrescription}
+                >
+                  Save Prescription
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSelectedAppointment(null);
+                    setMedicines([{ medicineName: "", dosage: "", duration: "" }]);
+                    setNotes("");
+                    setActiveSection("dashboard");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
 
             </div>
 

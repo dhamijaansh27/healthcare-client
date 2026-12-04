@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Appointment from "./Appointment.jsx";
 import NearbyHospital from "./NearbyHospital.jsx";
-const token = localStorage.getItem("token");
 const API_URL = import.meta.env.VITE_API_URL;
 
 import axios from "axios";
 
 function PatientDashboard() {
-  const [patient, setPatient] = useState(null);
+  const [patient, setPatient] = useState(() =>
+    JSON.parse(localStorage.getItem("patient"))
+  );
   const [appointments, setAppointments] = useState([]);
   const [activeSection, setActiveSection] = useState("dashboard");
   const [prescriptions, setPrescriptions] = useState([]);
@@ -18,14 +19,17 @@ function PatientDashboard() {
 
   const [isEditing, setIsEditing] = useState(false);
 
-  const [editForm, setEditForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    age: "",
-    gender: "",
-    state: "",
-    address: ""
+  const [editForm, setEditForm] = useState(() => {
+    const stored = JSON.parse(localStorage.getItem("patient"));
+    return {
+      name: stored?.name || "",
+      email: stored?.email || "",
+      phone: stored?.phone || "",
+      age: stored?.age || "",
+      gender: stored?.gender || "",
+      state: stored?.state || "",
+      address: stored?.address || ""
+    };
   });
 
   const upcomingAppointments =
@@ -36,11 +40,12 @@ function PatientDashboard() {
 
   const fetchAppointments = async (patientId) => {
     try {
+      const currentToken = localStorage.getItem("token");
       const response = await axios.get(
         `${API_URL}/api/appointments/patient/${patientId}`,
         {
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization: `Bearer ${currentToken}`
           }
         }
       );
@@ -52,55 +57,33 @@ function PatientDashboard() {
     }
   };
 
-
-  const fetchPrescriptions = async (patientId) => {
-    try {
-
-      const response = await axios.get(
-        `${API_URL}/api/prescriptions/patient/${patientId}`
-      );
-
-      setPrescriptions(response.data);
-
-    } catch (error) {
-
-      console.log(error);
-
-    }
-  };
-
   useEffect(() => {
-    const patientData = JSON.parse(
-      localStorage.getItem("patient")
-    );
-
-    if (patientData) {
-
-      setEditForm({
-        name: patientData.name,
-        email: patientData.email,
-        phone: patientData.phone,
-        age: patientData.age,
-        gender: patientData.gender,
-        state: patientData.state,
-        address: patientData.address
-      });
-
+    if (!patient?._id) {
+      navigate("/login");
+      return;
     }
 
-    setPatient(patientData);
-    if (patientData) {
+    const loadDashboard = async () => {
+      try {
+        const currentToken = localStorage.getItem("token");
+        const [appointmentsResponse, prescriptionsResponse] = await Promise.all([
+          axios.get(`${API_URL}/api/appointments/patient/${patient._id}`, {
+            headers: {
+              Authorization: `Bearer ${currentToken}`
+            }
+          }),
+          axios.get(`${API_URL}/api/prescriptions/patient/${patient._id}`)
+        ]);
 
-    fetchAppointments(
-      patientData._id
-    );
+        setAppointments(appointmentsResponse.data);
+        setPrescriptions(prescriptionsResponse.data);
+      } catch (error) {
+        console.error("LOAD DASHBOARD ERROR:", error);
+      }
+    };
 
-    fetchPrescriptions(
-      patientData._id
-    );
-
-  }
-  }, []);
+    loadDashboard();
+  }, [patient?._id, navigate]);
 
   if (!patient) {
     return (
@@ -284,6 +267,7 @@ function PatientDashboard() {
               className="btn btn-danger mt-3"
               onClick={() => {
                 localStorage.removeItem("patient");
+                localStorage.removeItem("token");
                 navigate("/");
               }}
             >
@@ -450,7 +434,7 @@ function PatientDashboard() {
 
                 <tbody>
 
-  {appointments.length > 0 ? (
+  {upcomingAppointments.length > 0 ? (
 
     upcomingAppointments.map((appointment) => (
 

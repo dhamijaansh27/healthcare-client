@@ -1,7 +1,7 @@
 function DoctorCard({ doctor }) {
   return (
     <div>
-      <img src={doctor.image} />
+      <img src={doctor.image} alt={doctor.name} />
 
       <h3>{doctor.name}</h3>
 
@@ -13,3 +13,5 @@ function DoctorCard({ doctor }) {
     </div>
   );
 }
+
+export default DoctorCard;

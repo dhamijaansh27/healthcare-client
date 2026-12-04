@@ -9,11 +9,6 @@ function Appointment({ setActiveSection,fetchAppointments }) {
   const [doctors, setDoctors] = useState([]);
   const today = new Date().toISOString().split("T")[0];
   const navigate = useNavigate();
-  const token = localStorage.getItem("token");
-
-  const patient = JSON.parse(
-    localStorage.getItem("patient")
-  );
 
   const [formData, setFormData] = useState({
     hospitalId: "",
@@ -27,8 +22,12 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 
     const fetchHospitals = async () => {
 
-       if (!patient) {
+      const storedPatient = localStorage.getItem("patient");
+      const storedToken = localStorage.getItem("token");
+
+      if (!storedPatient || !storedToken) {
         navigate("/login");
+        return;
       }
 
       try {
@@ -49,7 +48,7 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 
     fetchHospitals();
 
-  }, []);
+  }, [navigate]);
 
   const handleHospitalChange = async (e) => {
 
@@ -168,20 +167,20 @@ function Appointment({ setActiveSection,fetchAppointments }) {
 const handleSubmit = async (e) => {
   e.preventDefault();
 
-  if (!patient) {
+  const currentToken = localStorage.getItem("token");
+  const currentPatient = JSON.parse(localStorage.getItem("patient"));
+
+  if (!currentPatient || !currentToken) {
     alert("Please login first");
     navigate("/login");
     return;
   }
 
   try {
-    console.log("1. Starting booking");
-    console.log("TOKEN =", token);
-
-    const response = await axios.post(
+    await axios.post(
       `${API_URL}/api/appointments/create`,
       {
-        patientId: patient._id,
+        patientId: currentPatient._id,
         hospitalId: formData.hospitalId,
         doctorId: formData.doctorId,
         appointmentDate: formData.appointmentDate,
@@ -190,24 +189,16 @@ const handleSubmit = async (e) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${currentToken}`
         }
       }
     );
 
-    console.log("2. POST SUCCESS");
-    console.log("Booking response:", response.data);
-    console.log("Booking status:", response.status);
-
-    console.log("3. Fetching appointments");
-
-    await fetchAppointments(patient._id);
-
-    console.log("4. Fetch appointments finished");
+    if (typeof fetchAppointments === "function") {
+      await fetchAppointments(currentPatient._id);
+    }
 
     alert("Appointment Booked Successfully");
-
-    console.log("5. Resetting form");
 
     setFormData({
       hospitalId: "",
@@ -219,19 +210,21 @@ const handleSubmit = async (e) => {
 
     setDoctors([]);
 
-    console.log("6. Setting dashboard");
-
-    setActiveSection("dashboard");
-
-    console.log("7. DONE");
-
+    if (typeof setActiveSection === "function") {
+      setActiveSection("dashboard");
+    } else {
+      navigate(`/patient/${currentPatient._id}/dashboard`);
+    }
   } catch (error) {
     console.error("BOOKING ERROR:", error);
-    console.error("ERROR MESSAGE:", error.message);
-    console.error("ERROR RESPONSE:", error.response?.data);
-    console.error("ERROR STATUS:", error.response?.status);
 
-    alert("Failed to book appointment");
+    if (error.response?.status === 401) {
+      alert("Session expired. Please login again.");
+      navigate("/login");
+      return;
+    }
+
+    alert(error.response?.data?.message || "Failed to book appointment");
   }
 };
 

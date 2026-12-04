@@ -42,7 +42,7 @@ function HospitalLogin() {
 
     } catch (error) {
 
-      alert("Invalid Email or Password");
+      alert(error.response?.data?.message || "Invalid Email or Password");
 
     }
 

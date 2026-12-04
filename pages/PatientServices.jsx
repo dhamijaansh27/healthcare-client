@@ -2,6 +2,10 @@ import {useNavigate} from 'react-router-dom';
 
 function PatientDashboard() {
   const navigate = useNavigate();
+  const patient = JSON.parse(localStorage.getItem("patient"));
+  const dashboardOrLogin = patient
+    ? `/patient/${patient._id}/dashboard`
+    : "/login";
   
   return (
     <div className="container mt-4">
@@ -36,10 +40,10 @@ function PatientDashboard() {
     <div className="col-md-4">
       <div className="card shadow"
        style={{ cursor: "pointer" }}
-       onClick={() => navigate("/bed-availability")}
+       onClick={() => navigate("/hospital")}
       >
         <div className="card-body text-center">
-          <i class="bi bi-house-fill fs-1 text-warning"></i>
+          <i className="bi bi-house-fill fs-1 text-warning"></i>
           <h5>Bed Availability</h5>
           <p>Check available hospital beds.</p>
         </div>
@@ -62,7 +66,7 @@ function PatientDashboard() {
     <div className="col-md-4">
       <div className="card shadow"
        style={{ cursor: "pointer" }}
-       onClick={() => navigate("/prescriptions")}
+       onClick={() => navigate(dashboardOrLogin)}
       >
         <div className="card-body text-center">
           <i className="bi bi-card-checklist fs-1 text-info"></i>
@@ -75,7 +79,7 @@ function PatientDashboard() {
     <div className="col-md-4">
       <div className="card shadow"
        style={{ cursor: "pointer" }}
-       onClick={() => navigate("/profile")}
+       onClick={() => navigate(dashboardOrLogin)}
       >
         <div className="card-body text-center">
           <i className="bi bi-person-circle fs-1 text-info"></i>
