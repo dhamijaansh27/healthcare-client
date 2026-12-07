@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Appointment from "./Appointment.jsx";
 import NearbyHospital from "./NearbyHospital.jsx";
+import PatientChatbot from "../components/PatientChatbot.jsx";
 const API_URL = import.meta.env.VITE_API_URL;
 
 import axios from "axios";
@@ -16,6 +17,7 @@ function PatientDashboard() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [selectedPrescription, setSelectedPrescription] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [statusMessage, setStatusMessage] = useState(() =>
@@ -42,10 +44,10 @@ function PatientDashboard() {
   });
 
   const upcomingAppointments =
-  appointments.filter(
-    appointment =>
-      appointment.status === "Approved"
-  );
+    appointments.filter(
+      appointment =>
+        appointment.status === "Approved"
+    );
 
   const fetchAppointments = async (patientId) => {
     try {
@@ -191,7 +193,7 @@ function PatientDashboard() {
             minHeight: "100vh"
           }}
         >
-          
+
           <h3 className="mb-4">
             Patient Portal
           </h3>
@@ -199,11 +201,10 @@ function PatientDashboard() {
           <div className="d-grid gap-2">
 
             <button
-              className={`btn ${
-                activeSection === "dashboard"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "dashboard"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("dashboard");
                 setSidebarOpen(false);
@@ -213,11 +214,10 @@ function PatientDashboard() {
             </button>
 
             <button
-              className={`btn ${
-                activeSection === "appointments"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "appointments"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("appointments");
                 setSidebarOpen(false);
@@ -227,11 +227,10 @@ function PatientDashboard() {
             </button>
 
             <button
-              className={`btn ${
-                activeSection === "profile"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "profile"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("profile");
                 setSidebarOpen(false);
@@ -241,11 +240,10 @@ function PatientDashboard() {
             </button>
 
             <button
-              className={`btn ${
-                activeSection === "bookAppointment"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "bookAppointment"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("bookAppointment");
                 setSidebarOpen(false);
@@ -255,11 +253,10 @@ function PatientDashboard() {
             </button>
 
             <button
-              className={`btn ${
-                activeSection === "prescriptions"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "prescriptions"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("prescriptions");
                 setSidebarOpen(false);
@@ -269,17 +266,30 @@ function PatientDashboard() {
             </button>
 
             <button
-              className={`btn ${
-                activeSection === "nearbyHospitals"
-                  ? "btn-primary"
-                  : "btn-outline-light"
-              }`}
+              className={`btn ${activeSection === "nearbyHospitals"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
               onClick={() => {
                 setActiveSection("nearbyHospitals");
                 setSidebarOpen(false);
               }}
             >
               Hospitals
+            </button>
+
+            <button
+              className={`btn ${activeSection === "chatbot"
+                ? "btn-primary"
+                : "btn-outline-light"
+                }`}
+              onClick={() => {
+                setActiveSection("chatbot");
+                setSidebarOpen(false);
+              }}
+            >
+              <i className="bi bi-robot me-2" />
+              AI Assistant
             </button>
 
             <button
@@ -293,11 +303,11 @@ function PatientDashboard() {
               Logout
             </button>
 
-            </div>
+          </div>
 
-            
 
-          
+
+
 
         </div>
 
@@ -328,217 +338,217 @@ function PatientDashboard() {
 
           {activeSection === "dashboard" && (
             <>
-            <div className="card shadow-sm mb-4">
+              <div className="card shadow-sm mb-4">
 
-            <div className="card-body">
+                <div className="card-body">
 
-              <h2>
-                Welcome, {patient.name}
-              </h2>
+                  <h2>
+                    Welcome, {patient.name}
+                  </h2>
 
-              <p className="text-muted">
-                Manage your healthcare services
-              </p>
-
-            </div>
-
-          </div>
-
-          {/* Statistics */}
-          <div className="row mb-4">
-
-            <div className="col-md-3">
-
-              <div className="card shadow border-0">
-
-                <div className="card-body text-center">
-
-                  <h6>Total Appointments</h6>
-
-                  <h2>{totalAppointments}</h2>
+                  <p className="text-muted">
+                    Manage your healthcare services
+                  </p>
 
                 </div>
 
               </div>
 
-            </div>
+              {/* Statistics */}
+              <div className="row mb-4">
 
-            <div className="col-md-3">
+                <div className="col-md-3">
 
-              <div className="card shadow border-0">
+                  <div className="card shadow border-0">
 
-                <div className="card-body text-center">
+                    <div className="card-body text-center">
 
-                  <h6>Pending Appointments</h6>
+                      <h6>Total Appointments</h6>
 
-                  <h2>{pendingAppointments}</h2>
+                      <h2>{totalAppointments}</h2>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                <div className="col-md-3">
+
+                  <div className="card shadow border-0">
+
+                    <div className="card-body text-center">
+
+                      <h6>Pending Appointments</h6>
+
+                      <h2>{pendingAppointments}</h2>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                <div className="col-md-3">
+
+                  <div className="card shadow border-0">
+
+                    <div className="card-body text-center">
+
+                      <h6>Approved Appointments</h6>
+
+                      <h2>{approvedAppointments}</h2>
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                <div className="col-md-3">
+
+                  <div className="card shadow border-0">
+
+                    <div className="card-body text-center">
+
+                      <h6>Prescriptions</h6>
+
+                      <h2>{totalPrescription}</h2>
+
+                    </div>
+
+                  </div>
 
                 </div>
 
               </div>
 
-            </div>
+              {/* Profile */}
+              <div className="card shadow mb-4">
 
-            <div className="col-md-3">
+                <div className="card-header bg-primary text-white">
 
-              <div className="card shadow border-0">
+                  <h4>Patient Profile</h4>
 
-                <div className="card-body text-center">
+                </div>
 
-                  <h6>Approved Appointments</h6>
+                <div className="card-body">
 
-                  <h2>{approvedAppointments}</h2>
+                  <div className="row">
+
+                    <div className="col-md-6">
+                      <p><strong>Name:</strong> {patient.name}</p>
+                      <p><strong>Email:</strong> {patient.email}</p>
+                      <p><strong>Phone:</strong> {patient.phone}</p>
+                    </div>
+
+                    <div className="col-md-6">
+                      <p><strong>Age:</strong> {patient.age}</p>
+                      <p><strong>Gender:</strong> {patient.gender}</p>
+                      <p><strong>State:</strong> {patient.state}</p>
+                    </div>
+
+                  </div>
+
+                  <p>
+                    <strong>Address:</strong> {patient.address}
+                  </p>
 
                 </div>
 
               </div>
 
-            </div>
+              {/* Upcoming Appointments */}
+              <div className="card shadow mb-4">
 
-            <div className="col-md-3">
+                <div className="card-header bg-primary text-white">
 
-              <div className="card shadow border-0">
+                  <h4>Upcoming Appointments</h4>
 
-                <div className="card-body text-center">
+                </div>
 
-                  <h6>Prescriptions</h6>
+                <div className="card-body">
 
-                  <h2>{totalPrescription}</h2>
+                  <div className="table-responsive">
+                    <table className="table table-striped">
+
+                      <thead>
+
+                        <tr>
+                          <th>Doctor</th>
+                          <th>Hospital</th>
+                          <th>Date</th>
+                          <th>Time</th>
+                          <th>Status</th>
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        {upcomingAppointments.length > 0 ? (
+
+                          upcomingAppointments.map((appointment) => (
+
+                            <tr key={appointment._id}>
+
+                              <td>
+                                {appointment.doctorId?.name}
+                              </td>
+
+                              <td>
+                                {appointment.hospitalId?.name}
+                              </td>
+
+                              <td>
+                                {appointment.appointmentDate}
+                              </td>
+
+                              <td>
+                                {appointment.appointmentTime}
+                              </td>
+
+                              <td>
+
+                                <span
+                                  className={
+                                    appointment.status === "Approved"
+                                      ? "badge bg-success"
+                                      : "badge bg-warning"
+                                  }
+                                >
+                                  {appointment.status}
+                                </span>
+
+                              </td>
+
+                            </tr>
+
+                          ))
+
+                        ) : (
+
+                          <tr>
+
+                            <td
+                              colSpan="5"
+                              className="text-center"
+                            >
+                              No Appointments Found
+                            </td>
+
+                          </tr>
+
+                        )}
+
+                      </tbody>
+
+                    </table>
+                  </div>
 
                 </div>
 
               </div>
-
-            </div>
-
-          </div>
-
-          {/* Profile */}
-          <div className="card shadow mb-4">
-
-            <div className="card-header bg-primary text-white">
-
-              <h4>Patient Profile</h4>
-
-            </div>
-
-            <div className="card-body">
-
-              <div className="row">
-
-                <div className="col-md-6">
-                  <p><strong>Name:</strong> {patient.name}</p>
-                  <p><strong>Email:</strong> {patient.email}</p>
-                  <p><strong>Phone:</strong> {patient.phone}</p>
-                </div>
-
-                <div className="col-md-6">
-                  <p><strong>Age:</strong> {patient.age}</p>
-                  <p><strong>Gender:</strong> {patient.gender}</p>
-                  <p><strong>State:</strong> {patient.state}</p>
-                </div>
-
-              </div>
-
-              <p>
-                <strong>Address:</strong> {patient.address}
-              </p>
-
-            </div>
-
-          </div>
-
-          {/* Upcoming Appointments */}
-          <div className="card shadow mb-4">
-
-            <div className="card-header bg-primary text-white">
-
-              <h4>Upcoming Appointments</h4>
-
-            </div>
-
-            <div className="card-body">
-
-              <div className="table-responsive">
-                <table className="table table-striped">
-
-                <thead>
-
-                  <tr>
-                    <th>Doctor</th>
-                    <th>Hospital</th>
-                    <th>Date</th>
-                    <th>Time</th>
-                    <th>Status</th>
-                  </tr>
-
-                </thead>
-
-                <tbody>
-
-  {upcomingAppointments.length > 0 ? (
-
-    upcomingAppointments.map((appointment) => (
-
-      <tr key={appointment._id}>
-
-        <td>
-          {appointment.doctorId?.name}
-        </td>
-
-        <td>
-          {appointment.hospitalId?.name}
-        </td>
-
-        <td>
-          {appointment.appointmentDate}
-        </td>
-
-        <td>
-          {appointment.appointmentTime}
-        </td>
-
-        <td>
-
-          <span
-            className={
-              appointment.status === "Approved"
-                ? "badge bg-success"
-                : "badge bg-warning"
-            }
-          >
-            {appointment.status}
-          </span>
-
-        </td>
-
-      </tr>
-
-    ))
-
-                  ) : (
-
-                    <tr>
-
-                      <td
-                        colSpan="5"
-                        className="text-center"
-                      >
-                        No Appointments Found
-                      </td>
-
-                    </tr>
-
-                  )}
-
-                </tbody>
-
-              </table>
-              </div>
-
-            </div>
-
-          </div>
             </>
           )}
 
@@ -547,233 +557,233 @@ function PatientDashboard() {
 
           {activeSection === "profile" && (
 
-        <div className="card shadow">
+            <div className="card shadow">
 
-          <div className="card-header bg-primary text-white">
+              <div className="card-header bg-primary text-white">
 
-            <h4>Patient Profile</h4>
+                <h4>Patient Profile</h4>
 
-          </div>
+              </div>
 
-          <div className="card-body">
+              <div className="card-body">
 
-            {!isEditing ? (
+                {!isEditing ? (
 
-              <>
+                  <>
 
-                <p>
-                  <strong>Name:</strong>
-                  {patient.name}
-                </p>
+                    <p>
+                      <strong>Name:</strong>
+                      {patient.name}
+                    </p>
 
-                <p>
-                  <strong>Email:</strong>
-                  {patient.email}
-                </p>
+                    <p>
+                      <strong>Email:</strong>
+                      {patient.email}
+                    </p>
 
-                <p>
-                  <strong>Phone:</strong>
-                  {patient.phone}
-                </p>
+                    <p>
+                      <strong>Phone:</strong>
+                      {patient.phone}
+                    </p>
 
-                <p>
-                  <strong>Age:</strong>
-                  {patient.age}
-                </p>
+                    <p>
+                      <strong>Age:</strong>
+                      {patient.age}
+                    </p>
 
-                <p>
-                  <strong>Gender:</strong>
-                  {patient.gender}
-                </p>
+                    <p>
+                      <strong>Gender:</strong>
+                      {patient.gender}
+                    </p>
 
-                <p>
-                  <strong>State:</strong>
-                  {patient.state}
-                </p>
+                    <p>
+                      <strong>State:</strong>
+                      {patient.state}
+                    </p>
 
-                <p>
-                  <strong>Address:</strong>
-                  {patient.address}
-                </p>
+                    <p>
+                      <strong>Address:</strong>
+                      {patient.address}
+                    </p>
 
-                <button
-                  className="btn btn-primary"
-                  onClick={() =>
-                    setIsEditing(true)
-                  }
-                >
-                  Edit Profile
-                </button>
-
-              </>
-
-            ) : (
-
-              <>
-
-                <div className="row">
-
-                  <div className="col-md-6 mb-3">
-
-                    <label className="form-label">
-                      Full Name
-                    </label>
-
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="name"
-                      value={editForm.name}
-                      onChange={handleEditChange}
-                    />
-
-                  </div>
-
-                  <div className="col-md-6 mb-3">
-
-                    <label className="form-label">
-                      Email
-                    </label>
-
-                    <input
-                      type="email"
-                      className="form-control"
-                      name="email"
-                      value={editForm.email}
-                      onChange={handleEditChange}
-                    />
-
-                  </div>
-
-                </div>
-
-                <div className="row">
-
-                  <div className="col-md-6 mb-3">
-
-                    <label className="form-label">
-                      Phone Number
-                    </label>
-
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="phone"
-                      value={editForm.phone}
-                      onChange={handleEditChange}
-                    />
-
-                  </div>
-
-                  <div className="col-md-6 mb-3">
-
-                    <label className="form-label">
-                      Age
-                    </label>
-
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="age"
-                      value={editForm.age}
-                      onChange={handleEditChange}
-                    />
-
-                  </div>
-
-                </div>
-
-                <div className="row">
-
-                  <div className="col-md-6 mb-3">
-
-                    <label className="form-label">
-                      Gender
-                    </label>
-
-                    <select
-                      className="form-select"
-                      name="gender"
-                      value={editForm.gender}
-                      onChange={handleEditChange}
+                    <button
+                      className="btn btn-primary"
+                      onClick={() =>
+                        setIsEditing(true)
+                      }
                     >
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
+                      Edit Profile
+                    </button>
 
-                  </div>
+                  </>
 
-                  <div className="col-md-6 mb-3">
+                ) : (
 
-                    <label className="form-label">
-                      State
-                    </label>
+                  <>
 
-                    <input
-                      type="text"
-                      className="form-control"
-                      name="state"
-                      value={editForm.state}
-                      onChange={handleEditChange}
-                    />
+                    <div className="row">
 
-                  </div>
+                      <div className="col-md-6 mb-3">
 
-                </div>
+                        <label className="form-label">
+                          Full Name
+                        </label>
 
-                <div className="mb-3">
+                        <input
+                          type="text"
+                          className="form-control"
+                          name="name"
+                          value={editForm.name}
+                          onChange={handleEditChange}
+                        />
 
-                  <label className="form-label">
-                    Address
-                  </label>
+                      </div>
 
-                  <textarea
-                    rows="3"
-                    className="form-control"
-                    name="address"
-                    value={editForm.address}
-                    onChange={handleEditChange}
-                  />
+                      <div className="col-md-6 mb-3">
 
-                </div>
+                        <label className="form-label">
+                          Email
+                        </label>
 
-                <div className="d-flex gap-2">
+                        <input
+                          type="email"
+                          className="form-control"
+                          name="email"
+                          value={editForm.email}
+                          onChange={handleEditChange}
+                        />
 
-                  <button
-                    className="btn btn-primary"
-                    disabled={isUpdatingProfile}
-                    onClick={updateProfile}
-                  >
-                    {isUpdatingProfile ? "Saving..." : "Save Changes"}
-                  </button>
+                      </div>
 
-                  <button
-                    className="btn btn-secondary"
-                    disabled={isUpdatingProfile}
-                    onClick={() => setIsEditing(false)}
-                  >
-                    Cancel
-                  </button>
+                    </div>
 
-                </div>
+                    <div className="row">
 
-              </>
+                      <div className="col-md-6 mb-3">
 
-            )}
+                        <label className="form-label">
+                          Phone Number
+                        </label>
 
-          </div>
+                        <input
+                          type="text"
+                          className="form-control"
+                          name="phone"
+                          value={editForm.phone}
+                          onChange={handleEditChange}
+                        />
 
-        </div>
+                      </div>
 
-        )}
-          
+                      <div className="col-md-6 mb-3">
+
+                        <label className="form-label">
+                          Age
+                        </label>
+
+                        <input
+                          type="number"
+                          className="form-control"
+                          name="age"
+                          value={editForm.age}
+                          onChange={handleEditChange}
+                        />
+
+                      </div>
+
+                    </div>
+
+                    <div className="row">
+
+                      <div className="col-md-6 mb-3">
+
+                        <label className="form-label">
+                          Gender
+                        </label>
+
+                        <select
+                          className="form-select"
+                          name="gender"
+                          value={editForm.gender}
+                          onChange={handleEditChange}
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
+                        </select>
+
+                      </div>
+
+                      <div className="col-md-6 mb-3">
+
+                        <label className="form-label">
+                          State
+                        </label>
+
+                        <input
+                          type="text"
+                          className="form-control"
+                          name="state"
+                          value={editForm.state}
+                          onChange={handleEditChange}
+                        />
+
+                      </div>
+
+                    </div>
+
+                    <div className="mb-3">
+
+                      <label className="form-label">
+                        Address
+                      </label>
+
+                      <textarea
+                        rows="3"
+                        className="form-control"
+                        name="address"
+                        value={editForm.address}
+                        onChange={handleEditChange}
+                      />
+
+                    </div>
+
+                    <div className="d-flex gap-2">
+
+                      <button
+                        className="btn btn-primary"
+                        disabled={isUpdatingProfile}
+                        onClick={updateProfile}
+                      >
+                        {isUpdatingProfile ? "Saving..." : "Save Changes"}
+                      </button>
+
+                      <button
+                        className="btn btn-secondary"
+                        disabled={isUpdatingProfile}
+                        onClick={() => setIsEditing(false)}
+                      >
+                        Cancel
+                      </button>
+
+                    </div>
+
+                  </>
+
+                )}
+
+              </div>
+
+            </div>
+
+          )}
+
           {activeSection === "bookAppointment" && (
 
-          
+
             <div className="card-body">
 
-              <Appointment 
+              <Appointment
                 setActiveSection={setActiveSection}
                 fetchAppointments={fetchAppointments}
                 onBooked={(msg) =>
@@ -788,7 +798,7 @@ function PatientDashboard() {
 
           {activeSection === "nearbyHospitals" && (
 
-          
+
 
             <div className="card-body">
 
@@ -798,191 +808,207 @@ function PatientDashboard() {
 
           )}
 
+          {activeSection === "chatbot" && (
+            <PatientChatbot
+              patient={patient}
+              messages={chatMessages}
+              setMessages={setChatMessages}
+              mode="panel"
+              onAppointmentBooked={() => {
+                fetchAppointments(patient._id);
+                setStatusMessage({
+                  type: "success",
+                  text: "Appointment booked via AI Assistant!"
+                });
+              }}
+            />
+          )}
+
           {activeSection === "appointments" && (
 
-          <div className="card shadow">
+            <div className="card shadow">
 
-            <div className="card-header bg-primary text-white">
-              <h4>My Appointments</h4>
-            </div>
+              <div className="card-header bg-primary text-white">
+                <h4>My Appointments</h4>
+              </div>
 
-            <div className="card-body">
+              <div className="card-body">
 
-              <table className="table table-striped">
+                <table className="table table-striped">
 
-                <thead>
-                  <tr>
-                    <th>Doctor</th>
-                    <th>Hospital</th>
-                    <th>Date</th>
-                    <th>Time</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-
-                  {appointments.length > 0 ? (
-                    appointments.map((appointment) => (
-
-                      <tr key={appointment._id}>
-
-                        <td>
-                          {appointment.doctorId?.name}
-                        </td>
-
-                        <td>
-                          {appointment.hospitalId?.name}
-                        </td>
-
-                        <td>
-                          {appointment.appointmentDate}
-                        </td>
-
-                        <td>
-                          {appointment.appointmentTime}
-                        </td>
-
-                        <td>
-                          <span
-                            className={
-                              appointment.status === "Approved"
-                                ? "badge bg-success"
-                                : appointment.status === "Rejected"
-                                ? "badge bg-danger"
-                                : "badge bg-warning text-dark"
-                            }
-                          >
-                            {appointment.status}
-                          </span>
-                        </td>
-
-                      </tr>
-
-                    ))
-                  ) : (
+                  <thead>
                     <tr>
-                      <td colSpan="5" className="text-center text-muted">
-                        No appointments booked yet.
-                      </td>
+                      <th>Doctor</th>
+                      <th>Hospital</th>
+                      <th>Date</th>
+                      <th>Time</th>
+                      <th>Status</th>
                     </tr>
-                  )}
+                  </thead>
 
-                </tbody>
+                  <tbody>
 
-              </table>
+                    {appointments.length > 0 ? (
+                      appointments.map((appointment) => (
+
+                        <tr key={appointment._id}>
+
+                          <td>
+                            {appointment.doctorId?.name}
+                          </td>
+
+                          <td>
+                            {appointment.hospitalId?.name}
+                          </td>
+
+                          <td>
+                            {appointment.appointmentDate}
+                          </td>
+
+                          <td>
+                            {appointment.appointmentTime}
+                          </td>
+
+                          <td>
+                            <span
+                              className={
+                                appointment.status === "Approved"
+                                  ? "badge bg-success"
+                                  : appointment.status === "Rejected"
+                                    ? "badge bg-danger"
+                                    : "badge bg-warning text-dark"
+                              }
+                            >
+                              {appointment.status}
+                            </span>
+                          </td>
+
+                        </tr>
+
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="5" className="text-center text-muted">
+                          No appointments booked yet.
+                        </td>
+                      </tr>
+                    )}
+
+                  </tbody>
+
+                </table>
+
+              </div>
 
             </div>
-
-          </div>
 
           )}
 
           {activeSection === "prescriptions" && (
 
-          <div className="card shadow">
+            <div className="card shadow">
 
-            <div className="card-header bg-primary text-white">
+              <div className="card-header bg-primary text-white">
 
-              <h4>
-                My Prescriptions
-              </h4>
+                <h4>
+                  My Prescriptions
+                </h4>
 
-            </div>
+              </div>
 
-            <div className="card-body">
+              <div className="card-body">
 
-              <table className="table table-bordered">
+                <table className="table table-bordered">
 
-                <thead>
+                  <thead>
 
-                  <tr>
-
-                    <th>Doctor</th>
-                    <th>Hospital</th>
-                    <th>Date</th>
-                    <th>Medicines</th>
-                    <th>Actions</th>
-
-                  </tr>
-
-                </thead>
-
-                <tbody>
-
-                  {prescriptions.length > 0 ? (
-                    prescriptions.map(
-                      prescription => (
-
-                      <tr
-                        key={prescription._id}
-                      >
-
-                        <td>
-                          {prescription.doctorId?.name}
-                        </td>
-
-                        <td>
-                          {prescription.hospitalId?.name}
-                        </td>
-
-                        <td>
-
-                          {
-                            new Date(
-                              prescription.createdAt
-                            ).toLocaleDateString()
-                          }
-
-                        </td>
-
-                        <td>
-
-                          {
-                            prescription.medicines.length
-                          } {prescription.medicines.length === 1 ? "Medicine" : "Medicines"}
-
-                        </td>
-
-                        <td className="d-flex gap-2">
-
-                          <button
-                            type="button"
-                            className="btn btn-outline-primary btn-sm"
-                            onClick={() => setSelectedPrescription(prescription)}
-                          >
-                            View
-                          </button>
-
-                          <a
-                            href={`${API_URL}/api/prescriptions/download/${prescription._id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn btn-primary btn-sm"
-                          >
-                            Download PDF
-                          </a>
-
-                        </td>
-
-                      </tr>
-
-                    ))
-                  ) : (
                     <tr>
-                      <td colSpan="5" className="text-center text-muted">
-                        No prescriptions available yet.
-                      </td>
+
+                      <th>Doctor</th>
+                      <th>Hospital</th>
+                      <th>Date</th>
+                      <th>Medicines</th>
+                      <th>Actions</th>
+
                     </tr>
-                  )}
 
-                </tbody>
+                  </thead>
 
-              </table>
+                  <tbody>
+
+                    {prescriptions.length > 0 ? (
+                      prescriptions.map(
+                        prescription => (
+
+                          <tr
+                            key={prescription._id}
+                          >
+
+                            <td>
+                              {prescription.doctorId?.name}
+                            </td>
+
+                            <td>
+                              {prescription.hospitalId?.name}
+                            </td>
+
+                            <td>
+
+                              {
+                                new Date(
+                                  prescription.createdAt
+                                ).toLocaleDateString()
+                              }
+
+                            </td>
+
+                            <td>
+
+                              {
+                                prescription.medicines.length
+                              } {prescription.medicines.length === 1 ? "Medicine" : "Medicines"}
+
+                            </td>
+
+                            <td className="d-flex gap-2">
+
+                              <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm"
+                                onClick={() => setSelectedPrescription(prescription)}
+                              >
+                                View
+                              </button>
+
+                              <a
+                                href={`${API_URL}/api/prescriptions/download/${prescription._id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn btn-primary btn-sm"
+                              >
+                                Download PDF
+                              </a>
+
+                            </td>
+
+                          </tr>
+
+                        ))
+                    ) : (
+                      <tr>
+                        <td colSpan="5" className="text-center text-muted">
+                          No prescriptions available yet.
+                        </td>
+                      </tr>
+                    )}
+
+                  </tbody>
+
+                </table>
+
+              </div>
 
             </div>
-
-          </div>
 
           )}
 
